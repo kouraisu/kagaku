@@ -1,14 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  CHEMISTRY_UNITS,
+  ChemistryUnit,
+  FLASHCARDS,
+  QUIZ_QUESTIONS,
+  QuizQuestion,
   computeHaberEquilibrium,
   computeMasteryStats,
   computeTitrationCurve,
   evaluateCationExperiment,
   filterQuizQuestions,
+  shuffleQuestions,
   solveIdealGasLaw,
-} from './chemistryEngine';
-import { ChemistryUnit, QuizQuestion } from '../types/chemistry';
+} from './App';
 
 test('solveIdealGasLaw computes STP molar volume accurately (~22.4 L)', () => {
   const res = solveIdealGasLaw({
@@ -36,17 +41,17 @@ test('solveIdealGasLaw solves for pressure when volume halves', () => {
 test('computeHaberEquilibrium respects Le Chatelier principle and catalyst invariance', () => {
   const lowT = computeHaberEquilibrium(300, 200, false);
   const highT = computeHaberEquilibrium(600, 200, false);
-  assert.ok(lowT.yieldPercent > highT.yieldPercent, 'Exothermic reaction yields more at lower T');
-  assert.ok(highT.rateIndex > lowT.rateIndex, 'Higher T increases reaction rate');
+  assert.ok(lowT.yieldPercent > highT.yieldPercent);
+  assert.ok(highT.rateIndex > lowT.rateIndex);
 
   const lowP = computeHaberEquilibrium(450, 50, false);
   const highP = computeHaberEquilibrium(450, 300, false);
-  assert.ok(highP.yieldPercent > lowP.yieldPercent, 'Higher P favors fewer gas moles (NH3)');
+  assert.ok(highP.yieldPercent > lowP.yieldPercent);
 
   const noCat = computeHaberEquilibrium(450, 200, false);
   const withCat = computeHaberEquilibrium(450, 200, true);
-  assert.equal(noCat.yieldPercent, withCat.yieldPercent, 'Catalyst does not shift equilibrium');
-  assert.ok(withCat.rateIndex > noCat.rateIndex, 'Catalyst increases rate');
+  assert.equal(noCat.yieldPercent, withCat.yieldPercent);
+  assert.ok(withCat.rateIndex > noCat.rateIndex);
 });
 
 test('computeTitrationCurve identifies equivalence pH and correct indicator', () => {
@@ -87,20 +92,15 @@ test('evaluateCationExperiment executes full 5-step separation accurately', () =
     ['HCl', 'H2S_acid', 'NH3_excess', 'H2S_basic', 'CO3_2minus']
   );
 
-  const pptFormulas = result.precipitates.map((p) => p.formula);
-  assert.deepEqual(pptFormulas, [
-    'AgCl↓',
-    'CuS↓',
-    'Fe(OH)₃↓',
-    'Al(OH)₃↓',
-    'ZnS↓',
-    'BaCO₃↓',
-  ]);
+  assert.deepEqual(
+    result.precipitates.map((p) => p.formula),
+    ['AgCl↓', 'CuS↓', 'Fe(OH)₃↓', 'Al(OH)₃↓', 'ZnS↓', 'BaCO₃↓']
+  );
   assert.deepEqual(result.remainingIons, ['Na+']);
   assert.equal(result.flames[0]?.colorName, '黄色');
 });
 
-test('computeMasteryStats and filterQuizQuestions calculate counts accurately', () => {
+test('computeMasteryStats, filterQuizQuestions, and shuffleQuestions work properly', () => {
   const mockUnits: ChemistryUnit[] = [
     {
       id: 't1',
@@ -169,4 +169,35 @@ test('computeMasteryStats and filterQuizQuestions calculate counts accurately', 
   ];
   assert.equal(filterQuizQuestions(mockQuestions, 'weak', ['q2']).length, 1);
   assert.equal(filterQuizQuestions(mockQuestions, 'theoretical', []).length, 1);
+
+  const original = [1, 2, 3, 4, 5];
+  const shuffled = shuffleQuestions(original, () => 0.1);
+  assert.equal(shuffled.length, original.length);
+  assert.deepEqual([...shuffled].sort((a, b) => a - b), original);
+  assert.deepEqual(original, [1, 2, 3, 4, 5]);
+});
+
+test('curriculum dataset integrity: 19 units, 60 quiz questions (20/20/20), 30 flashcards', () => {
+  assert.equal(CHEMISTRY_UNITS.length, 19);
+  assert.equal(QUIZ_QUESTIONS.length, 60);
+  assert.equal(FLASHCARDS.length, 30);
+
+  const unitIds = new Set(CHEMISTRY_UNITS.map((u) => u.id));
+  assert.equal(unitIds.size, 19);
+
+  const theoQ = QUIZ_QUESTIONS.filter((q) => q.field === 'theoretical');
+  const inorgQ = QUIZ_QUESTIONS.filter((q) => q.field === 'inorganic');
+  const orgQ = QUIZ_QUESTIONS.filter((q) => q.field === 'organic');
+  assert.equal(theoQ.length, 20);
+  assert.equal(inorgQ.length, 20);
+  assert.equal(orgQ.length, 20);
+
+  const qIds = new Set<string>();
+  for (const q of QUIZ_QUESTIONS) {
+    assert.ok(!qIds.has(q.id), `Duplicate question ID: ${q.id}`);
+    qIds.add(q.id);
+    assert.ok(unitIds.has(q.unitId), `Unknown unitId ${q.unitId} on ${q.id}`);
+    assert.equal(q.choices.length, 4, `Expected 4 choices on ${q.id}`);
+    assert.ok(q.correctIndex >= 0 && q.correctIndex < q.choices.length);
+  }
 });
