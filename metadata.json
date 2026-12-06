@@ -1,0 +1,8 @@
+{
+  "name": "高校化学 総復習ラボ",
+  "description": "高校化学（理論化学・無機化学・有機化学）の重要事項整理、赤シート暗記、インタラクティブ実験シミュレーター、確認テストを備えた総復習アプリ。",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
